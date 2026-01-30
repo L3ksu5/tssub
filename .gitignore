@@ -1,0 +1,7 @@
+node_modules
+.next
+dist
+.env
+infra/certbot/conf
+infra/certbot/www
+db_data

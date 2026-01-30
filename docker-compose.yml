@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:16
+    container_name: tssub_db
+    environment:
+      POSTGRES_USER: tssub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: tssub
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  api:
+    build: ./apps/api
+    container_name: tssub_api
+    environment:
+      DATABASE_URL: postgresql://tssub:${POSTGRES_PASSWORD}@db:5432/tssub?schema=public
+      BOT_TOKEN: ${BOT_TOKEN}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      NODE_ENV: production
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  web:
+    build: ./apps/web
+    container_name: tssub_web
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: tssub_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./infra/certbot/www:/var/www/certbot:ro
+      - ./infra/certbot/conf:/etc/letsencrypt:ro
+    depends_on:
+      - web
+      - api
+    restart: unless-stopped
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: tssub_certbot
+    volumes:
+      - ./infra/certbot/www:/var/www/certbot
+      - ./infra/certbot/conf:/etc/letsencrypt
+    entrypoint: /bin/sh -c "trap exit TERM; while :; do sleep 12h & wait $${!}; certbot renew; done"
+    restart: unless-stopped
+
+volumes:
+  db_data:
